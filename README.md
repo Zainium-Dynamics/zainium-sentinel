@@ -84,9 +84,10 @@ cargo install zsentinel
 zsentinel init --policies   # the shipped policies, into ~/.local/share/zsentinel/policies
 ```
 
-The 0.1.0 binary on the
-[releases page](https://github.com/Zainium-Dynamics/zainium-sentinel/releases) is
-older than these commands: it has `guard`, `verify` and `watch` only.
+Or take the static x86_64 binary from the
+[releases page](https://github.com/Zainium-Dynamics/zainium-sentinel/releases).
+It has watch built in and comes with the policies, completions and man page.
+On Zainium OS build with `just` instead (see below).
 
 ## Requirements
 
