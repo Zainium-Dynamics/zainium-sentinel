@@ -25,6 +25,8 @@ and other agents' files are closed to it.
 | `zsentinel check` | try 12 known escapes and show which are blocked |
 | `zsentinel list` | show the installed policies |
 | `zsentinel init --agent -o my.toml` | write a starter policy for this machine |
+| `zsentinel init --policies` | install the shipped policies (after `cargo install`) |
+| `zsentinel completions bash` | print shell completions (also zsh, fish) |
 | `zsentinel watch -p claude -- claude` | log every file, exec and connect (root) |
 | `zsentinel learn -p claude -o new.toml -- claude` | watch, then write a policy from it (root) |
 
@@ -51,6 +53,11 @@ Only the Claude policy has been tried with the real agent; the others come
 from each agent's docs and source, and CI checks they stay apart. Log in
 once outside the sandbox, since logins listen on a localhost port.
 
+An agent can still change its own settings and the project, including
+`~/.claude/settings.json`, `.claude/` and `.git/hooks`. Hooks written there
+run inside the sandbox while the agent does, but not when you later run the
+agent or git without zsentinel. Look at those files before you do.
+
 Other policies: `ai-agent` (Zainium) and `ai-agent-linux` give an agent
 its own workspace and HOME, `build` is for builds, `read-only` for tools
 that shouldn't write anything.
@@ -64,9 +71,18 @@ just install        # ~/.local/bin/zsentinel and ~/.local/share/zsentinel/polici
 zsentinel check
 ```
 
-Your own policies go in ~/.config/zsentinel/policies. `just install DIR`
-installs somewhere else, `just uninstall` removes it, and `just release`
-packs a release into `dist/`.
+`just install` also puts bash, zsh and fish completions and a man page
+under ~/.local/share. Your own policies go in ~/.config/zsentinel/policies.
+`just install DIR` installs somewhere else, `just uninstall` removes it,
+and `just release` packs a release into `dist/`.
+
+From crates.io you get everything but watch and live learning, which need
+the eBPF probe:
+
+```sh
+cargo install zsentinel
+zsentinel init --policies   # the shipped policies, into ~/.local/share/zsentinel/policies
+```
 
 The 0.1.0 binary on the
 [releases page](https://github.com/Zainium-Dynamics/zainium-sentinel/releases) is
