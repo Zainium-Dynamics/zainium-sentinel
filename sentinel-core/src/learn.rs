@@ -41,7 +41,7 @@ pub enum Event {
 }
 
 /// Parse `   1234 comm            verb  target`. Lines that aren't events
-/// (blank, warnings) give None.
+/// (blank, warnings) give None, and so do zsentinel's own events.
 pub fn parse_line(line: &str) -> Option<Event> {
     let rest = line.trim_start();
     let (pid, rest) = rest.split_once(' ')?;
@@ -49,10 +49,20 @@ pub fn parse_line(line: &str) -> Option<Event> {
         return None;
     }
     // The program name is padded to 15 characters, and may hold spaces.
-    let rest = &rest[rest.char_indices().nth(15)?.0..];
+    let at = rest.char_indices().nth(15)?.0;
+    let (comm, rest) = rest.split_at(at);
     let rest = rest.strip_prefix(' ')?;
     let (verb, target) = rest.split_once(' ')?;
     let target = target.trim_start();
+    // Until it execs the program, the process is zsentinel setting up the
+    // sandbox: it reads its policy, its own binary and "/". None of that is
+    // the program's. The exec of the program (or its ELF loader) is still
+    // under zsentinel's name, so execs are kept, except zsentinel's own.
+    if comm.trim_end() == "zsentinel"
+        && (verb != "exec" || Path::new(target).file_name() == Some("zsentinel".as_ref()))
+    {
+        return None;
+    }
     match verb {
         "read" | "exec" | "write" | "rw" => {
             if target == "?" || !target.starts_with('/') {
@@ -193,7 +203,7 @@ fn add_open(out: &mut Learned, path: &Path, write: bool, allowed: &Allowed) {
         not_granted(
             out,
             path.display().to_string(),
-            "HOME itself is never granted",
+            "/ and HOME itself are never granted",
         );
         return;
     };
@@ -229,10 +239,18 @@ fn secret(path: &Path, allowed: &Allowed) -> Option<&'static str> {
 
 /// The folder (or file) to grant for `path`: /proc for anything in /proc,
 /// the device itself in /dev, the program's folder under HOME, and the
-/// containing folder elsewhere. None for HOME itself.
+/// containing folder elsewhere. None for / and HOME itself.
 fn rule_path(path: &Path, home: &Path) -> Option<PathBuf> {
     if path.starts_with("/proc") {
         return Some(PathBuf::from("/proc"));
+    }
+    // The cgroup's limits (cpu.max, memory.max); watch runs the program in a
+    // cgroup of its own, whose name changes every run.
+    if path.starts_with("/sys/fs/cgroup") {
+        return Some(PathBuf::from("/sys/fs/cgroup"));
+    }
+    if path == Path::new("/") {
+        return None;
     }
     if path.starts_with("/dev") {
         return Some(path.to_path_buf());
@@ -394,6 +412,26 @@ mod tests {
 
     fn events(lines: &str) -> Vec<Event> {
         lines.lines().filter_map(parse_line).collect()
+    }
+
+    #[test]
+    fn zsentinel_setting_up_is_not_the_program() {
+        // From a real `learn ... -- claude --version` on Zainium.
+        let e = events(
+            "  68197 zsentinel       exec  /home/u/zs/target/release/zsentinel\n\
+               68197 zsentinel       read  /home/u/zs/policies/claude.toml\n\
+               68197 zsentinel       read  /\n\
+               68197 zsentinel       exec  /lib/ld-musl-x86_64.so.1\n\
+               68197 ld-musl-x86_64. read  /sys/fs/cgroup/zsentinel-68196/cpu.max\n",
+        );
+        assert_eq!(e.len(), 2, "{e:?}");
+        let learned = learn(&e, &allowed());
+        let paths: Vec<_> = learned.paths.keys().collect();
+        assert_eq!(paths, [Path::new("/lib"), Path::new("/sys/fs/cgroup")]);
+        // And / is never granted, whoever opened it.
+        let learned = learn(&events("1 sh              read  /\n"), &allowed());
+        assert!(learned.paths.is_empty());
+        assert!(learned.not_granted.contains_key("/"));
     }
 
     #[test]
