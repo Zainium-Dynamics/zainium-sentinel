@@ -123,23 +123,30 @@ impl Policy {
 /// the ones `just install` puts in ~/.local/share (the XDG variables move
 /// both, as usual), then on Zainium OS the ones in the base system.
 pub fn policy_dirs() -> Vec<PathBuf> {
-    let home = std::env::var_os("HOME").map(PathBuf::from);
-    let xdg = |var: &str, default: &str| {
-        std::env::var_os(var)
-            .map(PathBuf::from)
-            .filter(|p| p.is_absolute())
-            .or_else(|| home.as_ref().map(|h| h.join(default)))
-            .map(|d| d.join("zsentinel/policies"))
-    };
     let base = is_zainium().then(|| PathBuf::from(ZAINIUM_POLICIES));
     [
-        xdg("XDG_CONFIG_HOME", ".config"),
-        xdg("XDG_DATA_HOME", ".local/share"),
+        xdg_policy_dir("XDG_CONFIG_HOME", ".config"),
+        shipped_policy_dir(),
         base,
     ]
     .into_iter()
     .flatten()
     .collect()
+}
+
+/// Where `just install` and `zsentinel init --policies` put the shipped
+/// policies: `$XDG_DATA_HOME/zsentinel/policies`, by default under
+/// ~/.local/share.
+pub fn shipped_policy_dir() -> Option<PathBuf> {
+    xdg_policy_dir("XDG_DATA_HOME", ".local/share")
+}
+
+fn xdg_policy_dir(var: &str, default: &str) -> Option<PathBuf> {
+    std::env::var_os(var)
+        .map(PathBuf::from)
+        .filter(|p| p.is_absolute())
+        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(default)))
+        .map(|d| d.join("zsentinel/policies"))
 }
 
 /// Where the Zainium base system keeps zsentinel's policies.

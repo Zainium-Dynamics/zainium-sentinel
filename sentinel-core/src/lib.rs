@@ -13,7 +13,7 @@ pub mod workspace;
 
 pub use policy::{
     Policy, agent_policy, find_installed_policy, find_policy, is_zainium, policy_dirs,
-    starter_policy,
+    shipped_policy_dir, starter_policy,
 };
 pub use sandbox::{Coverage, MIN_ABI, ResolvedPaths, apply, kernel_abi, resolve_paths};
 pub use workspace::{Workspace, create_agent_dirs, default_workspace};

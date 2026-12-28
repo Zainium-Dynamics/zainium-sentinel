@@ -56,6 +56,10 @@ enum Cmd {
         /// /overlayer/agents/workspace on Zainium, ~/agent-workspace elsewhere.
         #[arg(short = 'C', long = "dir", alias = "workspace")]
         dir: Option<PathBuf>,
+        /// Install the policies that come with zsentinel (claude, codex, ...)
+        /// in ~/.local/share/zsentinel/policies, for `cargo install` users.
+        #[arg(long, conflicts_with_all = ["output", "agent", "dir"])]
+        policies: bool,
     },
     /// Like run, and print every file the program opens, program it runs
     /// and socket it uses (needs root: run with elevate).
@@ -149,10 +153,16 @@ fn main() -> Result<ExitCode> {
         }
         Cmd::List => list().map(|()| ExitCode::SUCCESS),
         Cmd::Init {
+            force,
+            policies: true,
+            ..
+        } => install_shipped(force).map(|()| ExitCode::SUCCESS),
+        Cmd::Init {
             output,
             force,
             agent,
             dir,
+            ..
         } => init_policy(output, force, agent, dir).map(|()| ExitCode::SUCCESS),
         Cmd::Learn {
             policy,
@@ -204,7 +214,8 @@ fn policy_for(arg: Option<&Path>, command: &[OsString], dirs: &[PathBuf]) -> Res
         .context("the program has no file name")?;
     zsentinel_core::find_installed_policy(Path::new(name), dirs).with_context(|| {
         format!(
-            "no policy is named after {}: pass one with -p (zsentinel list shows them)",
+            "no policy is named after {}: pass one with -p (zsentinel list shows them, \
+             zsentinel init --policies installs the shipped ones)",
             name.to_string_lossy()
         )
     })
@@ -340,6 +351,56 @@ fn list() -> Result<()> {
         Err(e) if e.kind() != std::io::ErrorKind::BrokenPipe => Err(e.into()),
         _ => Ok(()),
     }
+}
+
+/// The policies in `policies/`, built into the binary so that a zsentinel
+/// from `cargo install` can install them.
+const SHIPPED: &[(&str, &str)] = &[
+    ("ai-agent", include_str!("../policies/ai-agent.toml")),
+    (
+        "ai-agent-linux",
+        include_str!("../policies/ai-agent-linux.toml"),
+    ),
+    ("aider", include_str!("../policies/aider.toml")),
+    ("build", include_str!("../policies/build.toml")),
+    ("claude", include_str!("../policies/claude.toml")),
+    ("codex", include_str!("../policies/codex.toml")),
+    ("copilot", include_str!("../policies/copilot.toml")),
+    (
+        "cursor-agent",
+        include_str!("../policies/cursor-agent.toml"),
+    ),
+    ("gemini", include_str!("../policies/gemini.toml")),
+    ("goose", include_str!("../policies/goose.toml")),
+    ("opencode", include_str!("../policies/opencode.toml")),
+    ("qwen", include_str!("../policies/qwen.toml")),
+    ("read-only", include_str!("../policies/read-only.toml")),
+];
+
+/// Writes SHIPPED to the shipped policy folder. Files that are already
+/// there are kept unless `force`, since you may have edited them.
+fn install_shipped(force: bool) -> Result<()> {
+    let dir = zsentinel_core::shipped_policy_dir().context("HOME is not set")?;
+    std::fs::create_dir_all(&dir).with_context(|| format!("could not create {}", dir.display()))?;
+    let (mut written, mut kept) = (0, Vec::new());
+    for (name, text) in SHIPPED {
+        let path = dir.join(format!("{name}.toml"));
+        if path.exists() && !force {
+            kept.push(*name);
+            continue;
+        }
+        std::fs::write(&path, text)
+            .with_context(|| format!("could not write {}", path.display()))?;
+        written += 1;
+    }
+    println!("zsentinel: {written} policies written to {}", dir.display());
+    if !kept.is_empty() {
+        println!(
+            "zsentinel: kept your copies of {} (--force replaces them)",
+            kept.join(", ")
+        );
+    }
+    Ok(())
 }
 
 fn init_policy(
@@ -545,6 +606,28 @@ mod tests {
                 .command,
             Cmd::Init { agent: true, .. }
         ));
+    }
+
+    #[test]
+    fn every_policy_file_is_built_in() {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("policies");
+        let mut files: Vec<String> = std::fs::read_dir(dir)
+            .unwrap()
+            .map(|e| {
+                e.unwrap()
+                    .path()
+                    .file_stem()
+                    .unwrap()
+                    .to_string_lossy()
+                    .into_owned()
+            })
+            .collect();
+        files.sort();
+        let names: Vec<&str> = SHIPPED.iter().map(|(n, _)| *n).collect();
+        assert_eq!(files, names);
+        for (name, text) in SHIPPED {
+            zsentinel_core::Policy::from_toml_str(text).unwrap_or_else(|e| panic!("{name}: {e:#}"));
+        }
     }
 
     #[test]
