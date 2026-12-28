@@ -3,8 +3,9 @@
 
 //! zsentinel: the command-line tool.
 
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
 use std::io::{self, Write};
+use std::os::unix::ffi::OsStrExt;
 use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
@@ -522,9 +523,19 @@ fn run_sandboxed(
 
     // A clean environment: the allowlist, then (for an agent) TMPDIR, and
     // unless keep_home also HOME and the XDG folders, inside the workspace.
-    let mut cmd = Command::new(&command[0]);
-    cmd.args(&command[1..])
-        .env_clear()
+    let mut cmd = match zainium_loader_for(&command[0]) {
+        Some((loader, program)) => {
+            let mut c = Command::new(loader);
+            c.arg(program).args(&command[1..]);
+            c
+        }
+        None => {
+            let mut c = Command::new(&command[0]);
+            c.args(&command[1..]);
+            c
+        }
+    };
+    cmd.env_clear()
         .envs(zsentinel_core::env::allowed_env(&policy.env_allow));
     if let Some(ws) = &workspace {
         eprintln!("zsentinel: workspace {}", ws.root.display());
@@ -539,6 +550,73 @@ fn run_sandboxed(
     // sandbox. It only returns if it failed.
     let err = cmd.exec();
     Err(err).with_context(|| format!("could not start {:?}", command[0]))
+}
+
+/// Where Zainium OS keeps its musl loader; there is no /lib.
+const ZAINIUM_LOADER: &str = "/overlayer/syshub/x86_64-zainium-linux-musl/lib/ld-musl-x86_64.so.1";
+
+/// Programs built elsewhere, Claude Code among them, name their ELF loader
+/// by an FHS path such as /lib/ld-musl-x86_64.so.1. On Zainium OS that
+/// path only exists through libsys_resolver, which a static zsentinel (the
+/// one `cargo install` builds) doesn't load, so exec fails with ENOENT. In
+/// that case run the program through the system's loader, which takes the
+/// program as its first argument. Returns the loader and the program's path.
+fn zainium_loader_for(program: &OsStr) -> Option<(&'static str, PathBuf)> {
+    if !zsentinel_core::is_zainium() {
+        return None;
+    }
+    let path = find_program(program)?;
+    let interp = elf_interpreter(&path)?;
+    let musl = interp.file_name()?.to_str()?.starts_with("ld-musl-x86_64");
+    (musl && !interp.exists() && Path::new(ZAINIUM_LOADER).exists())
+        .then_some((ZAINIUM_LOADER, path))
+}
+
+/// `program` as exec would find it: a path as given, else the first match
+/// in PATH.
+fn find_program(program: &OsStr) -> Option<PathBuf> {
+    let p = Path::new(program);
+    if p.components().count() > 1 {
+        return Some(p.to_path_buf());
+    }
+    std::env::split_paths(&std::env::var_os("PATH")?)
+        .map(|d| d.join(p))
+        .find(|f| f.is_file())
+}
+
+/// The PT_INTERP path of a 64-bit little-endian ELF file, if it has one.
+fn elf_interpreter(path: &Path) -> Option<PathBuf> {
+    use std::io::{Read, Seek, SeekFrom};
+    let mut f = std::fs::File::open(path).ok()?;
+    let mut head = [0u8; 64];
+    f.read_exact(&mut head).ok()?;
+    // ELF magic, ELFCLASS64, ELFDATA2LSB.
+    if head[..4] != *b"\x7fELF" || head[4] != 2 || head[5] != 1 {
+        return None;
+    }
+    let u16_at = |b: &[u8], o: usize| u16::from_le_bytes([b[o], b[o + 1]]) as u64;
+    let u64_at = |b: &[u8], o: usize| u64::from_le_bytes(b[o..o + 8].try_into().unwrap());
+    let (phoff, phentsize, phnum) = (
+        u64_at(&head, 0x20),
+        u16_at(&head, 0x36),
+        u16_at(&head, 0x38),
+    );
+    let mut ph = [0u8; 56];
+    for i in 0..phnum {
+        f.seek(SeekFrom::Start(phoff + i * phentsize)).ok()?;
+        f.read_exact(&mut ph).ok()?;
+        const PT_INTERP: u32 = 3;
+        if u32::from_le_bytes(ph[..4].try_into().unwrap()) != PT_INTERP {
+            continue;
+        }
+        let (off, len) = (u64_at(&ph, 8), u64_at(&ph, 32));
+        let mut name = vec![0u8; len.min(4096) as usize];
+        f.seek(SeekFrom::Start(off)).ok()?;
+        f.read_exact(&mut name).ok()?;
+        let name = name.split(|&b| b == 0).next()?;
+        return Some(PathBuf::from(std::ffi::OsStr::from_bytes(name)));
+    }
+    None
 }
 
 /// Mark every descriptor above stderr close-on-exec (Linux 5.11+).

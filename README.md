@@ -110,7 +110,7 @@ zsentinel init --policies   # the shipped policies, into ~/.local/share/zsentine
 Or take the static x86_64 binary from the
 [releases page](https://github.com/Zainium-Dynamics/zainium-sentinel/releases).
 It has watch built in and comes with the policies, completions and man page.
-On Zainium OS build with `just` instead (see below).
+On Zainium OS, zsentinel comes with the system.
 
 ## Requirements
 
@@ -177,8 +177,10 @@ just build
 just install
 ```
 
-On Zainium `just build` links zsentinel dynamically, because a static
-binary can't start programs like Claude Code there.
+On Zainium `just build` links zsentinel against the system's musl loader.
+A static zsentinel (from `cargo install` or the release) also works there:
+programs such as Claude Code ask for their loader at /lib, which Zainium
+doesn't have, so zsentinel starts them through the system's loader.
 
 ## Writing a policy
 
