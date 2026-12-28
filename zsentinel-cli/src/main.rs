@@ -4,13 +4,13 @@
 //! zsentinel: the command-line tool.
 
 use std::ffi::OsString;
-use std::io::Write;
+use std::io::{self, Write};
 use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 
 use anyhow::{Context, Result, bail};
-use clap::{Parser, Subcommand};
+use clap::{CommandFactory, Parser, Subcommand};
 
 mod verify;
 #[cfg(feature = "watch")]
@@ -94,6 +94,11 @@ enum Cmd {
         #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
         command: Vec<OsString>,
     },
+    /// Print shell completions: `zsentinel completions bash > zsentinel.bash`.
+    Completions { shell: clap_complete::Shell },
+    /// Print the man page, in roff.
+    #[command(hide = true)]
+    Manpage,
     #[command(name = "__probe", hide = true)]
     Probe { name: String, arg: String },
 }
@@ -134,6 +139,14 @@ fn main() -> Result<ExitCode> {
             command: run.command,
         }),
         Cmd::Probe { name, arg } => Ok(verify::probe(&name, &arg)),
+        Cmd::Completions { shell } => {
+            clap_complete::generate(shell, &mut Cli::command(), "zsentinel", &mut io::stdout());
+            Ok(ExitCode::SUCCESS)
+        }
+        Cmd::Manpage => {
+            clap_mangen::Man::new(Cli::command()).render(&mut io::stdout())?;
+            Ok(ExitCode::SUCCESS)
+        }
         Cmd::List => list().map(|()| ExitCode::SUCCESS),
         Cmd::Init {
             output,
