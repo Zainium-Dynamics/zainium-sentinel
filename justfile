@@ -77,7 +77,7 @@ release: build
     rm -rf dist
     mkdir -p "dist/{{pkg}}"
     cp target/release/zsentinel README.md LICENSE-MIT LICENSE-APACHE "dist/{{pkg}}/"
-    cp -r policies "dist/{{pkg}}/"
+    cp -r zsentinel-cli/policies "dist/{{pkg}}/"
     mkdir -p "dist/{{pkg}}/completions"
     target/release/zsentinel completions bash > "dist/{{pkg}}/completions/zsentinel.bash"
     target/release/zsentinel completions zsh > "dist/{{pkg}}/completions/_zsentinel"

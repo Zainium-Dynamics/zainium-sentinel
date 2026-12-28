@@ -62,7 +62,7 @@ jobs:
           name=zsentinel-$ver-x86_64-linux
           mkdir "$name"
           cp "target/$TARGET/release/zsentinel" README.md LICENSE-MIT LICENSE-APACHE "$name/"
-          cp -r policies "$name/"
+          cp -r zsentinel-cli/policies "$name/"
           z="target/$TARGET/release/zsentinel"
           mkdir "$name/completions"
           "$z" completions bash > "$name/completions/zsentinel.bash"
