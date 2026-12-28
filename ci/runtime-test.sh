@@ -139,6 +139,9 @@ elif sudo -n true 2>/dev/null; then
         || fail "learn failed"
     [ "$(stat -c %U "$tmp/live.toml")" = "$(id -un)" ] || fail "learned policy is not owned by the user"
     [ -s "$tmp/live.toml.events" ] || fail "learn kept no events"
+    # zsentinel's own setup (its binary, the policy, "/") is not the program's.
+    ! grep -q '^    "/",' "$tmp/live.toml" || fail "learn granted /"
+    ! grep -qF "$repo" "$tmp/live.toml" || fail "learn granted zsentinel's own files: $(cat "$tmp/live.toml")"
     "$Z" run -p "$tmp/live.toml" --allow-weaker -C "$ws" -- sh -c 'cat note.txt' >/dev/null \
         || fail "the learned policy does not run the program"
     echo "learn: live policy written and runs"
