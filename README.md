@@ -69,7 +69,7 @@ installs somewhere else, `just uninstall` removes it, and `just release`
 packs a release into `dist/`.
 
 The 0.1.0 binary on the
-[releases page](https://github.com/alizainx/zainium-sentinel/releases) is
+[releases page](https://github.com/Zainium-Dynamics/zainium-sentinel/releases) is
 older than these commands: it has `guard`, `verify` and `watch` only.
 
 ## Requirements
