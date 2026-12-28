@@ -15,6 +15,27 @@ Claude keeps its login and settings, and can change this project and its
 own ~/.claude. The rest of your home, /tmp, ~/.ssh, the D-Bus session bus
 and other agents' files are closed to it.
 
+## What it looks like
+
+On Zainium OS, kernel 7.3. Claude Code inside the claude policy, asked to
+list the home folder, write to /tmp and write in its project:
+
+![Claude Code in the sandbox: ls ~ and touch /tmp/x are refused, writing made.txt in the project works](docs/screenshots/claude-sandbox.png)
+
+The `.bashrc` lines are the sandbox too: the policy doesn't open
+~/.bashrc, so the shell Claude starts can't read it.
+
+`zsentinel check` on the same machine:
+
+![zsentinel check: all 12 probes blocked](docs/screenshots/check.png)
+
+The installed policies, and starting from the home folder, which
+zsentinel refuses (exit 125), then a live `learn`:
+
+![zsentinel list](docs/screenshots/list.png)
+
+![zsentinel refuses to run from HOME, then learn writes l.toml](docs/screenshots/refuse-and-learn.png)
+
 ## Commands
 
 | Command | What it does |
