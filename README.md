@@ -32,7 +32,9 @@ and other agents' files are closed to it.
 
 Everything after the program name goes to the program, so
 `zsentinel run claude -p "hi"` passes `-p "hi"` to Claude. The old names
-`guard`, `verify` and `init-policy` still work.
+`guard`, `verify` and `init-policy` still work. When run can't start the
+program at all, it exits 125, so scripts can tell that apart from the
+program failing.
 
 ## Agent policies
 

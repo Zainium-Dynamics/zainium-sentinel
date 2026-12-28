@@ -105,6 +105,8 @@ echo token >"$home/.npmrc"
 grep -q '"~/.npm",  # learned' "$tmp/learned.toml" || fail "learn: no ~/.npm in: $(cat "$tmp/learned.toml")"
 grep -q "^tcp_connect = .*8443" "$tmp/learned.toml" || fail "learn: no port 8443"
 grep -q "\.npmrc  (a secret" "$tmp/learned.toml" || fail "learn: .npmrc not listed as a secret"
+rc=0; (cd "$home" && HOME="$home" "$Z" run -p "$repo/policies/claude.toml" -- true) 2>/dev/null || rc=$?
+[ "$rc" -eq 125 ] || fail "run exited $rc, not 125, when the sandbox could not start"
 out=$(cd "$home/project" && HOME="$home" "$Z" run -p "$tmp/learned.toml" --allow-weaker -- sh -c '
     mkdir -p ~/.npm/_logs && echo x >~/.npm/_logs/a.log || echo "cannot write ~/.npm"
     cat ~/.npmrc 2>/dev/null && echo "read ~/.npmrc"; true' 2>"$tmp/err") || fail "learned policy: $(cat "$tmp/err")"
@@ -140,6 +142,14 @@ elif sudo -n true 2>/dev/null; then
     "$Z" run -p "$tmp/live.toml" --allow-weaker -C "$ws" -- sh -c 'cat note.txt' >/dev/null \
         || fail "the learned policy does not run the program"
     echo "learn: live policy written and runs"
+    # If the sandbox can't start (claude.toml refuses to run from HOME),
+    # learn must fail and write nothing.
+    if (cd && sudo -n "$Z" learn -p "$repo/policies/claude.toml" --allow-weaker \
+        -o "$tmp/refused.toml" -- true) >/dev/null 2>&1; then
+        fail "learn succeeded although the sandbox could not start"
+    fi
+    [ ! -e "$tmp/refused.toml" ] || fail "learn wrote a policy although the sandbox could not start"
+    echo "learn: stops when the sandbox can't start"
 else
     echo "no passwordless sudo: watch not tested"
 fi
