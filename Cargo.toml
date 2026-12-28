@@ -11,7 +11,7 @@ members = [
 default-members = ["sentinel-common", "sentinel-core", "zsentinel-cli"]
 
 [workspace.package]
-version = "0.2.0"
+version = "0.2.1"
 edition = "2024"
 license = "Apache-2.0 OR MIT"
 authors = ["Ali Zain <heyalizain@gmail.com>"]
@@ -28,5 +28,5 @@ libc = "0.2"
 serde = { version = "1.0", features = ["derive"] }
 toml = "0.8"
 aya = "0.16"
-zsentinel-common = { path = "sentinel-common", version = "0.2.0" }
-zsentinel-core = { path = "sentinel-core", version = "0.2.0" }
+zsentinel-common = { path = "sentinel-common", version = "0.2.1" }
+zsentinel-core = { path = "sentinel-core", version = "0.2.1" }
