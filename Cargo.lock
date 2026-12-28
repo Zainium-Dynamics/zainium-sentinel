@@ -454,7 +454,7 @@ dependencies = [
 
 [[package]]
 name = "sentinel-ebpf"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "aya-ebpf",
  "zsentinel-common",
@@ -654,7 +654,7 @@ checksum = "29666d0abbfad1e3dc4dcf6144730dd3a3ab225bbbdac83319345b1b44ccfc1b"
 
 [[package]]
 name = "zsentinel"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "aya",
@@ -668,11 +668,11 @@ dependencies = [
 
 [[package]]
 name = "zsentinel-common"
-version = "0.1.0"
+version = "0.2.0"
 
 [[package]]
 name = "zsentinel-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "landlock",
