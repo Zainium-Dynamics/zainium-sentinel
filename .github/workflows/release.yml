@@ -63,6 +63,12 @@ jobs:
           mkdir "$name"
           cp "target/$TARGET/release/zsentinel" README.md LICENSE-MIT LICENSE-APACHE "$name/"
           cp -r policies "$name/"
+          z="target/$TARGET/release/zsentinel"
+          mkdir "$name/completions"
+          "$z" completions bash > "$name/completions/zsentinel.bash"
+          "$z" completions zsh > "$name/completions/_zsentinel"
+          "$z" completions fish > "$name/completions/zsentinel.fish"
+          "$z" manpage > "$name/zsentinel.1"
           tar czf "$name.tar.gz" "$name"
           src=zsentinel-$ver
           git archive --format=tar.gz --prefix="$src/" -o "$src-src.tar.gz" HEAD

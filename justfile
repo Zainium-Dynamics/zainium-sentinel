@@ -57,12 +57,18 @@ install dir=local:
     @test -x target/release/zsentinel || { echo "no target/release/zsentinel: run just build first" >&2; exit 1; }
     install -Dm755 target/release/zsentinel "{{dir}}/bin/zsentinel"
     install -Dm644 -t "{{dir}}/share/zsentinel/policies" policies/*.toml
+    install -d "{{dir}}/share/bash-completion/completions" "{{dir}}/share/zsh/site-functions" "{{dir}}/share/fish/vendor_completions.d" "{{dir}}/share/man/man1"
+    target/release/zsentinel completions bash > "{{dir}}/share/bash-completion/completions/zsentinel"
+    target/release/zsentinel completions zsh > "{{dir}}/share/zsh/site-functions/_zsentinel"
+    target/release/zsentinel completions fish > "{{dir}}/share/fish/vendor_completions.d/zsentinel.fish"
+    target/release/zsentinel manpage > "{{dir}}/share/man/man1/zsentinel.1"
     @echo "installed {{dir}}/bin/zsentinel, policies in {{dir}}/share/zsentinel/policies"
 
 # remove what `just install DIR` put in DIR (DIR: ~/.local)
 uninstall dir=local:
     rm -f "{{dir}}/bin/zsentinel"
     rm -f "{{dir}}/share/zsentinel/policies/"*.toml
+    rm -f "{{dir}}/share/bash-completion/completions/zsentinel" "{{dir}}/share/zsh/site-functions/_zsentinel" "{{dir}}/share/fish/vendor_completions.d/zsentinel.fish" "{{dir}}/share/man/man1/zsentinel.1"
     rmdir "{{dir}}/share/zsentinel/policies"
     -rmdir "{{dir}}/share/zsentinel" 2>/dev/null
 
@@ -72,6 +78,11 @@ release: build
     mkdir -p "dist/{{pkg}}"
     cp target/release/zsentinel README.md LICENSE-MIT LICENSE-APACHE "dist/{{pkg}}/"
     cp -r policies "dist/{{pkg}}/"
+    mkdir -p "dist/{{pkg}}/completions"
+    target/release/zsentinel completions bash > "dist/{{pkg}}/completions/zsentinel.bash"
+    target/release/zsentinel completions zsh > "dist/{{pkg}}/completions/_zsentinel"
+    target/release/zsentinel completions fish > "dist/{{pkg}}/completions/zsentinel.fish"
+    target/release/zsentinel manpage > "dist/{{pkg}}/zsentinel.1"
     tar czf "dist/{{pkg}}.tar.gz" -C dist "{{pkg}}"
     git archive --format=tar.gz --prefix="zsentinel-{{version}}/" -o "dist/zsentinel-{{version}}-src.tar.gz" HEAD
     cd dist && sha256sum *.tar.gz > SHA256SUMS
