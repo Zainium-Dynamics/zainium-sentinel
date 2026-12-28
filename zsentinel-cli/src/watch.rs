@@ -291,6 +291,9 @@ fn as_user(cmd: &mut Command, user: &User, procs: Option<libc::c_int>) {
 pub fn learn(args: Args, learn_args: Vec<OsString>) -> Result<ExitCode> {
     let user = invoking_user()?;
     let program = watch(args)?;
+    if program == ExitCode::from(crate::RUN_FAILED) {
+        bail!("zsentinel run could not start the program (see above), so no policy was written");
+    }
     let mut cmd = Command::new(std::env::current_exe()?);
     cmd.arg("learn").args(&learn_args);
     as_user(&mut cmd, &user, None);

@@ -191,16 +191,29 @@ fn main() -> Result<ExitCode> {
             learn_live(policy, dir, allow_weaker, output, command)
         }
         Cmd::Run(run) => {
-            let policy = policy_for(
+            // run only returns if the program never started: the sandbox
+            // couldn't be set up, or exec failed. Say so with its own exit
+            // code, as env and timeout do, so learn can tell it apart from
+            // the program failing.
+            let started = policy_for(
                 run.policy.as_deref(),
                 &run.command,
                 &zsentinel_core::policy_dirs(),
-            )?;
-            run_sandboxed(policy, run.dir, run.allow_weaker, run.command)
-                .map(|()| ExitCode::SUCCESS)
+            )
+            .and_then(|policy| run_sandboxed(policy, run.dir, run.allow_weaker, run.command));
+            match started {
+                Ok(()) => Ok(ExitCode::SUCCESS),
+                Err(e) => {
+                    eprintln!("Error: {e:?}");
+                    Ok(ExitCode::from(RUN_FAILED))
+                }
+            }
         }
     }
 }
+
+/// The exit code of `zsentinel run` when the program could not be started.
+pub const RUN_FAILED: u8 = 125;
 
 /// The policy file for `-p`, or without it the installed policy named
 /// after the program. Never a policy file that merely sits in the current
