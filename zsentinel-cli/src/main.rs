@@ -221,18 +221,51 @@ pub const RUN_FAILED: u8 = 125;
 /// folder under the program's name.
 fn policy_for(arg: Option<&Path>, command: &[OsString], dirs: &[PathBuf]) -> Result<PathBuf> {
     if let Some(arg) = arg {
-        return zsentinel_core::find_policy(arg, dirs);
+        if arg.exists() || arg.components().count() != 1 {
+            return Ok(arg.to_path_buf());
+        }
+        return installed_or_shipped(arg, dirs);
     }
     let name = Path::new(&command[0])
         .file_name()
         .context("the program has no file name")?;
-    zsentinel_core::find_installed_policy(Path::new(name), dirs).with_context(|| {
+    installed_or_shipped(Path::new(name), dirs).with_context(|| {
         format!(
-            "no policy is named after {}: pass one with -p (zsentinel list shows them, \
-             zsentinel init --policies installs the shipped ones)",
+            "no policy is named after {}: pass one with -p (zsentinel list shows them)",
             name.to_string_lossy()
         )
     })
+}
+
+/// The installed policy called `name`. If there is none but zsentinel ships
+/// one by that name, it is written to the shipped policy folder first, the
+/// way `init --policies` would, so `zsentinel run claude` works right after
+/// `cargo install`. Not as root: the file would belong to root.
+fn installed_or_shipped(name: &Path, dirs: &[PathBuf]) -> Result<PathBuf> {
+    let missing = match zsentinel_core::find_installed_policy(name, dirs) {
+        Ok(path) => return Ok(path),
+        Err(e) => e,
+    };
+    let stem = name.to_string_lossy();
+    let stem = stem.strip_suffix(".toml").unwrap_or(&stem);
+    let Some((_, text)) = SHIPPED.iter().find(|(n, _)| *n == stem) else {
+        return Err(missing);
+    };
+    // SAFETY: geteuid never fails.
+    if unsafe { libc::geteuid() } == 0 {
+        return Err(missing.context(format!(
+            "zsentinel ships a {stem} policy: install it first, as yourself, with zsentinel init --policies"
+        )));
+    }
+    let dir = zsentinel_core::shipped_policy_dir().context("HOME is not set")?;
+    let path = dir.join(format!("{stem}.toml"));
+    std::fs::create_dir_all(&dir).with_context(|| format!("could not create {}", dir.display()))?;
+    std::fs::write(&path, text).with_context(|| format!("could not write {}", path.display()))?;
+    eprintln!(
+        "zsentinel: installed the shipped {stem} policy as {}",
+        path.display()
+    );
+    Ok(path)
 }
 
 /// learn with a program: watch it, then learn from the log as the user.
